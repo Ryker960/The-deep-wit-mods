@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RIPPLE: THE DEEP</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07191d;font-family:Arial,sans-serif}
+    #help{position:fixed;z-index:5;left:12px;top:12px;color:#d7faff;background:#07191ddd;padding:10px 12px;border:1px solid #5da5a8;border-radius:8px;font-size:13px;max-width:280px}
+    #status{color:#8fffd5;margin-top:6px}
+  </style>
+</head>
+<body>
+<div id="help">
+  <b>RIPPLE: THE DEEP</b><br>
+  Quest: enter VR. Use the left controller's <b>Y</b> button to open/close the wrist menu.
+  <div id="status">Waiting for VR controller…</div>
+</div>
+
+<a-scene background="color: #09252a" fog="type: exponential; color: #09252a; density: 0.035"
+         renderer="colorManagement: true; physicallyCorrectLights: true">
+  <a-assets>
+    <a-mixin id="poolwall" material="color:#b9d4d0; roughness:0.82"></a-mixin>
+  </a-assets>
+  <a-entity light="type:ambient; intensity:0.75"></a-entity>
+  <a-entity light="type:directional; intensity:0.8" position="-3 8 4"></a-entity>
+
+  <!-- Poolroom layout -->
+  <a-plane rotation="-90 0 0" width="50" height="50" color="#b5d0cb" position="0 0 0"></a-plane>
+  <a-plane rotation="-90 0 0" width="18" height="18" color="#4c9694" opacity="0.72" position="0 0.015 -5"></a-plane>
+  <a-box position="0 5 -25" width="50" height="10" depth="1" color="#9dbbb7"></a-box>
+  <a-box position="-25 5 0" width="1" height="10" depth="50" color="#9dbbb7"></a-box>
+  <a-box position="25 5 0" width="1" height="10" depth="50" color="#9dbbb7"></a-box>
+  <a-box position="0 5 25" width="50" height="10" depth="1" color="#9dbbb7"></a-box>
+  <a-box position="0 10 0" width="50" height="1" depth="50" color="#d4e4df"></a-box>
+  <a-box position="-8 0.6 -7" width="5" height="1.2" depth="3" color="#d0e0db"></a-box>
+  <a-box position="8 0.6 -12" width="5" height="1.2" depth="3" color="#d0e0db"></a-box>
+  <a-box position="0 0.35 -20" width="8" height="0.7" depth="3" color="#c5d9d4"></a-box>
+  <a-entity position="0 2.1 -16">
+    <a-sphere radius="0.22" color="#090f12" position="-0.25 0 0"></a-sphere>
+    <a-sphere radius="0.22" color="#090f12" position="0.25 0 0"></a-sphere>
+  </a-entity>
+
+  <a-entity id="rig" position="0 1.6 4">
+    <a-camera id="camera" wasd-controls="enabled:false" look-controls="pointerLockEnabled:false">
+      <a-cursor color="#d9ffff" opacity="0.55"></a-cursor>
+    </a-camera>
+
+    <!-- Tracked Quest Touch controllers: no laser pointers or hand tracking -->
+    <a-entity id="leftHand" tracked-controls="hand: left; controller: 0"
+              oculus-touch-controls="hand: left">
+      <!-- This menu is a CHILD of the controller, so it follows the hand. -->
+      <a-entity id="wristModMenu" visible="false" position="0.035 0.095 -0.105" rotation="-28 0 0">
+        <a-plane width="0.29" height="0.34" color="#07191f" material="shader:flat; opacity:0.96; side:double"></a-plane>
+        <a-plane width="0.27" height="0.32" position="0 0 0.002" color="#123d43" material="shader:flat; opacity:0.98; side:double"></a-plane>
+        <a-text value="RIPPLE MODS" color="#a8ffff" align="center" width="0.65"
+                position="0 0.125 0.008"></a-text>
+        <a-text id="wristModText" value="SPEED: OFF\nLOW GRAVITY: OFF\nFREEZE MONSTER: OFF\nQUIET STEPS: OFF\n\nPRESS Y TO CLOSE"
+                color="#ffffff" align="left" width="0.58" line-height="48"
+                position="-0.115 0.015 0.009"></a-text>
+      </a-entity>
+    </a-entity>
+    <a-entity id="rightHand" tracked-controls="hand: right; controller: 1"
+              oculus-touch-controls="hand: right"></a-entity>
+  </a-entity>
+
+  <a-entity id="monster" position="0 1.25 -16">
+    <a-sphere radius="0.48" color="#061012"></a-sphere>
+    <a-sphere radius="0.11" color="#eaffff" position="-0.2 0.1 0.39"></a-sphere>
+    <a-sphere radius="0.11" color="#eaffff" position="0.2 0.1 0.39"></a-sphere>
+  </a-entity>
+</a-scene>
+
+<script>
+(() => {
+  const status = document.getElementById('status');
+  const menu = document.getElementById('wristModMenu');
+  const label = document.getElementById('wristModText');
+  const flags = { speed:false, gravity:false, freeze:false, quiet:false };
+  let menuOpen = false;
+  let yWasDown = false;
+
+  function renderMenu() {
+    label.setAttribute('value',
+      `SPEED: ${flags.speed?'ON':'OFF'}\\nLOW GRAVITY: ${flags.gravity?'ON':'OFF'}\\nFREEZE MONSTER: ${flags.freeze?'ON':'OFF'}\\nQUIET STEPS: ${flags.quiet?'ON':'OFF'}\\n\\nPRESS Y TO CLOSE`);
+  }
+  function toggleMenu() {
+    menuOpen = !menuOpen;
+    menu.setAttribute('visible', menuOpen);
+    renderMenu();
+    status.textContent = menuOpen ? 'Wrist menu OPEN — press Y to close.' : 'Wrist menu closed.';
+  }
+
+  // Y is the left Touch controller's Y face button (button index 4 on Quest).
+  // The menu is parented to #leftHand, so it remains physically attached.
+  function pollControllers() {
+    const scene = document.querySelector('a-scene');
+    const session = scene && scene.renderer && scene.renderer.xr.getSession();
+    let yDown = false;
+    if (session) {
+      for (const source of session.inputSources) {
+        if (source.handedness === 'left' && source.gamepad && source.gamepad.buttons[4]) {
+          yDown = !!source.gamepad.buttons[4].pressed;
+          break;
+        }
+      }
+    }
+    if (yDown && !yWasDown) toggleMenu();
+    yWasDown = yDown;
+    requestAnimationFrame(pollControllers);
+  }
+
+  document.querySelector('a-scene').addEventListener('enter-vr', () => {
+    status.textContent = 'In VR — press Y on the LEFT controller.';
+    yWasDown = false;
+  });
+  document.querySelector('a-scene').addEventListener('exit-vr', () => {
+    status.textContent = 'Exited VR.';
+    menuOpen = false;
+    menu.setAttribute('visible', false);
+  });
+  document.querySelector('a-scene').addEventListener('loaded', () => requestAnimationFrame(pollControllers));
+
+  // Keyboard fallback for testing outside the headset.
+  window.addEventListener('keydown', e => {
+    if (e.code === 'KeyY' && !e.repeat) toggleMenu();
+  });
+})();
+</script>
+</body>
+</html>
